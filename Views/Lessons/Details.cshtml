@@ -1,0 +1,337 @@
+@model Lesson
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["BackUrl"] = Url.Action("Index", new { levelId = Model.LevelId });
+    bool ai = ViewBag.AiEnabled == true;
+    var groups = Model.Words.GroupBy(w => string.IsNullOrWhiteSpace(w.Topic) ? "" : w.Topic!.Trim(), StringComparer.OrdinalIgnoreCase).ToList();
+    var wordsJson = Model.Words.Select(w => new { w.Id, w.Word, pos = w.PartOfSpeech, w.Meaning, w.Topic, en = w.ExampleEn, vi = w.ExampleVi });
+
+    // danh sách chủ đề cho phần đọc: chủ đề của từ vựng + chủ đề đã có đoạn văn
+    var topicKeys = groups.Select(g => g.Key).ToList();
+    foreach (var p in Model.Passages)
+    {
+        var k = string.IsNullOrWhiteSpace(p.Topic) ? "" : p.Topic.Trim();
+        if (!topicKeys.Contains(k, StringComparer.OrdinalIgnoreCase)) topicKeys.Add(k);
+    }
+    LessonPassage? PassageOf(string key) => Model.Passages.FirstOrDefault(p =>
+        string.Equals(string.IsNullOrWhiteSpace(p.Topic) ? "" : p.Topic.Trim(), key, StringComparison.OrdinalIgnoreCase));
+    int CountOf(string key) => groups.FirstOrDefault(g => string.Equals(g.Key, key, StringComparison.OrdinalIgnoreCase))?.Count() ?? 0;
+    string TopicName(string key) => key == "" ? "Chung" : key;
+    int missing = topicKeys.Count(k => CountOf(k) > 0 && PassageOf(k) == null);
+}
+<nav class="crumbs">
+    <a asp-controller="Levels" asp-action="Index"><i class="bi bi-house"></i> Trình độ</a>
+    <i class="bi bi-chevron-right"></i>
+    <a asp-action="Index" asp-route-levelId="@Model.LevelId">@Model.Level?.Name</a>
+    <i class="bi bi-chevron-right"></i>
+    <span>@Model.Title</span>
+</nav>
+
+<section class="page-banner compact mb-4">
+    <div>
+        <h1>@Model.Title</h1>
+        <div class="banner-meta">
+            <span><i class="bi bi-alphabet"></i> @Model.Words.Count từ vựng</span>
+            @foreach (var g in groups.Where(g => g.Key != ""))
+            {
+                <span class="topic-chip light">@g.Key</span>
+            }
+        </div>
+    </div>
+</section>
+
+<ul class="nav seg-tabs mb-4" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-words" data-hash="words">
+        <i class="bi bi-list-ul"></i><span>Từ vựng</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-envi" data-hash="en-vi">
+        <i class="bi bi-1-circle"></i><span>Anh → Việt</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-vien" data-hash="vi-en">
+        <i class="bi bi-2-circle"></i><span>Việt → Anh</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-reading" data-hash="reading">
+        <i class="bi bi-3-circle"></i><span>Đọc đoạn văn</span></button></li>
+</ul>
+
+<div class="tab-content">
+    <!-- DANH SÁCH TỪ -->
+    <div class="tab-pane fade show active" id="tab-words">
+        <div class="card-soft p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <button class="btn btn-primary btn-sm" data-word-add data-tab="words"><i class="bi bi-plus-lg me-1"></i>Thêm từ mới</button>
+                <div class="form-check form-switch small mb-0">
+                    <input class="form-check-input" type="checkbox" id="hideMeaning">
+                    <label class="form-check-label" for="hideMeaning">Che nghĩa để tự kiểm tra</label>
+                </div>
+            </div>
+            <div class="word-table-wrap">
+                <table class="table align-middle mb-0 word-table">
+                    <thead class="small"><tr><th>Từ vựng</th><th>Ý nghĩa</th><th>Ví dụ</th><th class="text-end">Sửa</th></tr></thead>
+                    <tbody>
+                    @foreach (var g in groups)
+                    {
+                        <tr class="topic-row">
+                            <td colspan="4">
+                                <span class="topic-chip">@TopicName(g.Key)</span>
+                                <button class="btn btn-link btn-sm p-0 ms-2 text-decoration-none" data-word-add data-topic="@g.Key" data-tab="words"><i class="bi bi-plus-circle"></i> Thêm từ vào chủ đề này</button>
+                            </td>
+                        </tr>
+                        foreach (var w in g)
+                        {
+                            <tr class="word-row">
+                                <td class="td-word text-nowrap"><b>@w.Word</b> @if (!string.IsNullOrEmpty(w.PartOfSpeech)) { <span class="pos">(@w.PartOfSpeech)</span> }
+                                    <button class="speak" data-speak="@w.Word" title="Nghe"><i class="bi bi-volume-up"></i></button></td>
+                                <td class="td-mean"><span class="meaning">@w.Meaning</span></td>
+                                <td class="td-ex small">@w.ExampleEn<br /><span class="text-muted fst-italic">@w.ExampleVi</span></td>
+                                <td class="td-act text-end text-nowrap">
+                                    <button class="btn btn-sm btn-icon" data-word-edit="@w.Id" data-tab="words" title="Sửa từ"><i class="bi bi-pencil-square"></i></button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.Words.Count == 0)
+            {
+                <div class="text-center text-muted py-4">Bài này chưa có từ vựng. Bấm <b>Thêm từ mới</b> để bắt đầu.</div>
+            }
+        </div>
+    </div>
+
+    <!-- 1. ANH → VIỆT -->
+    <div class="tab-pane fade" id="tab-envi">
+        <div id="quizEnVi"></div>
+        <div id="historyEnVi" class="mt-4"></div>
+    </div>
+
+    <!-- 2. VIỆT → ANH -->
+    <div class="tab-pane fade" id="tab-vien">
+        <div id="quizViEn"></div>
+        <div id="historyViEn" class="mt-4"></div>
+    </div>
+
+    <!-- 3. ĐỌC ĐOẠN VĂN – mỗi chủ đề 1 đoạn -->
+    <div class="tab-pane fade" id="tab-reading">
+        @if (topicKeys.Count == 0)
+        {
+            <div class="card-soft p-4 text-center text-muted">Bài này chưa có từ vựng nên chưa có đoạn văn.</div>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <ul class="nav topic-tabs" role="tablist">
+                    @for (int i = 0; i < topicKeys.Count; i++)
+                    {
+                        var k = topicKeys[i];
+                        <li class="nav-item">
+                            <button class="nav-link @(i == 0 ? "active" : "")" data-bs-toggle="pill" data-bs-target="#rt-@i" type="button">
+                                @TopicName(k) <span class="count">@CountOf(k)</span>
+                                @if (PassageOf(k) == null) { <i class="bi bi-dot text-warning" title="Chưa có đoạn văn"></i> }
+                            </button>
+                        </li>
+                    }
+                </ul>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (missing > 0)
+                    {
+                        <form asp-action="GeneratePassages" method="post" data-loading>
+                            <input type="hidden" name="lessonId" value="@Model.Id" />
+                            <input type="hidden" name="useAi" value="@(ai ? "true" : "false")" />
+                            <button class="btn btn-sm btn-primary"><i class="bi bi-magic me-1"></i>Tạo đoạn văn cho @missing chủ đề còn thiếu</button>
+                        </form>
+                    }
+                    @if (ai && Model.Words.Count > 0)
+                    {
+                        <form asp-action="GeneratePassages" method="post" data-loading data-confirm="AI sẽ viết lại đoạn văn ~200 từ cho TẤT CẢ chủ đề (mất khoảng 10–30 giây). Tiếp tục?">
+                            <input type="hidden" name="lessonId" value="@Model.Id" />
+                            <input type="hidden" name="useAi" value="true" />
+                            <input type="hidden" name="all" value="true" />
+                            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-stars me-1"></i>AI viết lại tất cả</button>
+                        </form>
+                    }
+                </div>
+            </div>
+
+            @if (!ai)
+            {
+                <div class="alert alert-light border small py-2">
+                    <i class="bi bi-stars text-primary me-1"></i>Muốn AI tự viết đoạn văn ~200 từ cho mỗi chủ đề? Lấy API key miễn phí tại
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> rồi dán vào
+                    <code>Gemini:ApiKey</code> trong <code>appsettings.json</code>.
+                </div>
+            }
+            <div class="tab-content">
+                @for (int i = 0; i < topicKeys.Count; i++)
+                {
+                    var k = topicKeys[i];
+                    var p = PassageOf(k);
+                    <div class="tab-pane fade @(i == 0 ? "show active" : "")" id="rt-@i">
+                        <div class="card-soft p-3 p-md-4 reading-card" data-topic="@k">
+                            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                                <div>
+                                    <h5 class="fw-bold mb-0">@TopicName(k)</h5>
+                                    <div class="small text-muted reading-count">@CountOf(k) từ vựng</div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if (p != null)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary btn-read"><i class="bi bi-play-fill"></i> Nghe</button>
+                                        <button class="btn btn-sm btn-outline-secondary btn-marks"><i class="bi bi-highlighter"></i> Ẩn tô màu</button>
+                                        @if (!string.IsNullOrWhiteSpace(p.Translation))
+                                        {
+                                            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#tr-@i"><i class="bi bi-translate"></i> Bản dịch</button>
+                                        }
+                                    }
+                                    <button class="btn btn-sm btn-soft" data-word-add data-topic="@k" data-tab="reading"><i class="bi bi-plus-lg"></i> Thêm từ</button>
+                                </div>
+                            </div>
+
+                            @if (p != null)
+                            {
+                                <div class="passage">@p.Content</div>
+                                <div class="collapse mt-3" id="tr-@i"><hr /><div class="translation">@p.Translation</div></div>
+                                <div class="small text-muted mt-3"><i class="bi bi-hand-index"></i> Bấm vào từ tô vàng để xem nghĩa · Bôi đen một từ mới trong đoạn văn để thêm nhanh vào bài.</div>
+                            }
+                            else
+                            {
+                                <div class="text-center text-muted py-4"><i class="bi bi-book fs-1"></i><p class="mt-2 mb-0">Chủ đề này chưa có đoạn văn.</p></div>
+                            }
+
+                            <hr />
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#ed-@i"><i class="bi bi-pencil me-1"></i>@(p == null ? "Tự viết đoạn văn" : "Sửa đoạn văn")</button>
+                                @if (CountOf(k) > 0)
+                                {
+                                    <form asp-action="GeneratePassages" method="post" data-loading data-confirm="@(p != null ? "Thay đoạn văn hiện tại bằng đoạn mới?" : null)">
+                                        <input type="hidden" name="lessonId" value="@Model.Id" />
+                                        <input type="hidden" name="topic" value="@k" />
+                                        <input type="hidden" name="useAi" value="false" />
+                                        <button class="btn btn-sm btn-light"><i class="bi bi-arrow-repeat me-1"></i>Ghép từ câu ví dụ</button>
+                                    </form>
+                                    <form asp-action="GeneratePassages" method="post" data-loading data-confirm="@(p != null ? "Thay đoạn văn hiện tại bằng đoạn AI viết?" : null)">
+                                        <input type="hidden" name="lessonId" value="@Model.Id" />
+                                        <input type="hidden" name="topic" value="@k" />
+                                        <input type="hidden" name="useAi" value="true" />
+                                        <button class="btn btn-sm btn-light" @(ai ? "" : "disabled")
+                                                title="@(ai ? "AI viết đoạn văn ~200 từ (từ của chủ đề + từ OTHERS)" : "Chưa cấu hình Gemini:ApiKey trong appsettings.json")"><i class="bi bi-stars me-1"></i>Viết bằng AI</button>
+                                    </form>
+                                }
+                            </div>
+                            <form class="collapse mt-3" id="ed-@i" asp-action="SavePassage" method="post">
+                                <input type="hidden" name="lessonId" value="@Model.Id" />
+                                <input type="hidden" name="topic" value="@k" />
+                                <textarea name="content" class="form-control mb-2" rows="7" placeholder="Đoạn văn tiếng Anh (để trống rồi lưu = xoá đoạn văn)">@p?.Content</textarea>
+                                <textarea name="translation" class="form-control mb-2" rows="4" placeholder="Bản dịch tiếng Việt (không bắt buộc)">@p?.Translation</textarea>
+                                <div class="text-end"><button class="btn btn-primary btn-sm">Lưu đoạn văn</button></div>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Nút nổi: thêm từ đang bôi đen trong đoạn văn -->
+<button class="btn btn-primary btn-sm shadow selection-add d-none" id="selectionAdd"><i class="bi bi-plus-lg me-1"></i><span></span></button>
+
+<!-- Hộp thoại: thêm / sửa từ vựng -->
+<div class="modal fade" id="wordModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <form class="modal-content" asp-action="SaveWord" method="post" id="wordForm">
+            <input type="hidden" name="Id" value="0" />
+            <input type="hidden" name="LessonId" value="@Model.Id" />
+            <input type="hidden" name="ReturnTab" value="words" />
+            <div class="modal-header">
+                <h5 class="modal-title">Thêm từ mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Từ vựng <span class="text-danger">*</span></label>
+                        <input name="Word" class="form-control" required maxlength="150" placeholder="vd: field trip" />
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label">Từ loại</label>
+                        <input name="PartOfSpeech" class="form-control" maxlength="20" placeholder="n, v, adj" list="posList" />
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label">Chủ đề</label>
+                        <input name="Topic" class="form-control" maxlength="100" list="topicList" placeholder="vd: TRAVEL" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Ý nghĩa <span class="text-danger">*</span></label>
+                        <input name="Meaning" class="form-control" required maxlength="300" placeholder="vd: chuyến đi thực tế" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Câu ví dụ (tiếng Anh)</label>
+                        <textarea name="ExampleEn" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Câu ví dụ (tiếng Việt)</label>
+                        <textarea name="ExampleVi" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnDeleteWord"><i class="bi bi-trash me-1"></i>Xoá từ này</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Huỷ</button>
+                <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+<form asp-action="DeleteWord" method="post" id="deleteWordForm" class="d-none">
+    <input type="hidden" name="id" />
+    <input type="hidden" name="returnTab" />
+</form>
+<datalist id="topicList">
+    @foreach (var k in topicKeys.Where(k => k != "")) { <option value="@k"></option> }
+</datalist>
+<datalist id="posList"><option value="n"></option><option value="v"></option><option value="adj"></option><option value="adv"></option><option value="phr"></option></datalist>
+
+<!-- Hộp thoại: còn câu chưa làm -->
+<div class="modal fade" id="unansweredModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center p-4">
+                <div class="fs-1 text-warning"><i class="bi bi-exclamation-circle"></i></div>
+                <h5 class="fw-bold mt-2">Bạn còn <span class="um-count"></span> câu chưa làm</h5>
+                <p class="text-muted mb-0">Câu bỏ trống sẽ bị tính là sai.</p>
+            </div>
+            <div class="modal-footer justify-content-center border-0 pt-0 pb-4">
+                <button class="btn btn-primary um-continue"><i class="bi bi-pencil-square me-1"></i>Làm câu chưa làm</button>
+                <button class="btn btn-outline-secondary um-submit">Vẫn nộp bài</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hộp thoại: chi tiết 1 lần làm bài trong lịch sử -->
+<div class="modal fade" id="attemptModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Chi tiết bài làm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+</div>
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+    window.LESSON = {
+        id: @Model.Id,
+        title: @Json.Serialize(Model.Title),
+        urls: {
+            submit: @Json.Serialize(Url.Action("SubmitQuiz")),
+            history: @Json.Serialize(Url.Action("History")),
+            attempt: @Json.Serialize(Url.Action("Attempt")),
+            clear: @Json.Serialize(Url.Action("ClearHistory"))
+        },
+        words: @Json.Serialize(wordsJson)
+    };
+</script>
+<script src="~/js/practice.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - VocabUp</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="navbar navbar-expand app-nav sticky-top">
+        <div class="container">
+            @if (ViewData["BackUrl"] is string backUrl)
+            {
+                <a class="nav-back" href="@backUrl" title="Quay lại" aria-label="Quay lại"><i class="bi bi-arrow-left"></i><span>Quay lại</span></a>
+            }
+            <a class="navbar-brand" asp-controller="Levels" asp-action="Index">
+                <span class="brand-logo"><i class="bi bi-translate"></i></span>
+                <span class="brand-text">Vocab<b>Up</b></span>
+            </a>
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <span class="nav-tagline d-none d-md-inline">Học từ vựng tiếng Anh theo trình độ</span>
+                <a class="btn btn-sm btn-soft" asp-controller="Levels" asp-action="Index"><i class="bi bi-grid me-1"></i>Trình độ</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 py-lg-5">
+        @if (TempData["Success"] is string ok)
+        {
+            <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-1"></i>@ok
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        }
+        @if (TempData["Error"] is string err)
+        {
+            <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle me-1"></i>@err
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="app-footer"><div class="container d-flex flex-wrap justify-content-between gap-2"><span><b>VocabUp</b> · Học từ vựng mỗi ngày</span><span>ASP.NET Core MVC · SQL Server</span></div></footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

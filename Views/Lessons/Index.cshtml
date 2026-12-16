@@ -1,0 +1,116 @@
+@model LessonIndexVM
+@{
+    ViewData["Title"] = Model.Level.Name;
+    ViewData["BackUrl"] = Url.Action("Index", "Levels");
+}
+
+<nav class="crumbs">
+    <a asp-controller="Levels" asp-action="Index"><i class="bi bi-house"></i> Trình độ</a>
+    <i class="bi bi-chevron-right"></i>
+    <span>@Model.Level.Name</span>
+</nav>
+
+<section class="page-banner mb-4">
+    <div>
+        <div class="banner-icon"><i class="bi bi-mortarboard-fill"></i></div>
+        <h1>@Model.Level.Name</h1>
+        <p>@(string.IsNullOrWhiteSpace(Model.Level.Description) ? "Danh sách bài học" : Model.Level.Description)</p>
+        <div class="banner-meta">
+            <span><i class="bi bi-journal-text"></i> @Model.Lessons.Count bài học</span>
+            <span><i class="bi bi-alphabet"></i> @Model.Lessons.Sum(l => l.WordCount) từ vựng</span>
+        </div>
+    </div>
+    <a class="btn btn-light btn-lg banner-btn" asp-action="Create" asp-route-levelId="@Model.Level.Id">
+        <i class="bi bi-plus-lg me-1"></i>Thêm bài học
+    </a>
+</section>
+
+<div class="row g-3">
+    @for (int i = 0; i < Model.Lessons.Count; i++)
+    {
+        var l = Model.Lessons[i];
+        <div class="col-sm-6 col-lg-4">
+            <div class="tile lesson-tile">
+                <div class="dropdown tile-menu">
+                    <button class="btn btn-sm btn-light" data-bs-toggle="dropdown" title="Tuỳ chọn"><i class="bi bi-three-dots"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#renameModal"
+                                    data-id="@l.Id" data-title="@l.Title">
+                                <i class="bi bi-pencil me-2"></i>Đổi tên
+                            </button>
+                        </li>
+                        <li>
+                            <form asp-action="Delete" asp-route-id="@l.Id" method="post" data-confirm="Xoá bài &quot;@l.Title&quot;?">
+                                <button class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Xoá</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="lesson-no">@((i + 1).ToString("00"))</div>
+                <div class="tile-title">@l.Title</div>
+                <div class="tile-topics">
+                    @foreach (var t in l.Topics.Take(4))
+                    {
+                        <span class="topic-chip">@t</span>
+                    }
+                </div>
+
+                <div class="tile-meta">
+                    <span><i class="bi bi-alphabet"></i> @l.WordCount từ</span>
+                    @if (l.HasPassage)
+                    {
+                        <span><i class="bi bi-book"></i> Có đoạn văn</span>
+                    }
+                </div>
+
+                <div class="score-row">
+                    <div class="score-item">
+                        <span>Anh → Việt</span>
+                        <div class="score-bar"><div style="width:@(l.BestEnVi ?? 0)%"></div></div>
+                        <b>@(l.BestEnVi != null ? l.BestEnVi + "%" : "–")</b>
+                    </div>
+                    <div class="score-item">
+                        <span>Việt → Anh</span>
+                        <div class="score-bar"><div style="width:@(l.BestViEn ?? 0)%"></div></div>
+                        <b>@(l.BestViEn != null ? l.BestViEn + "%" : "–")</b>
+                    </div>
+                </div>
+
+                <a class="stretched-link" asp-action="Details" asp-route-id="@l.Id"></a>
+            </div>
+        </div>
+    }
+
+    <div class="col-sm-6 col-lg-4">
+        <a class="tile tile-add text-decoration-none" asp-action="Create" asp-route-levelId="@Model.Level.Id">
+            <i class="bi bi-file-earmark-pdf"></i>
+            <span class="fw-semibold mt-1">Thêm bài học mới</span>
+            <span class="small">từ file PDF hoặc nhập tay</span>
+        </a>
+    </div>
+</div>
+
+<div class="modal fade" id="renameModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" asp-action="Rename" method="post">
+            <input type="hidden" name="id" />
+            <div class="modal-header">
+                <h5 class="modal-title">Đổi tên bài học</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body"><input name="title" class="form-control" required maxlength="150" /></div>
+            <div class="modal-footer"><button class="btn btn-primary">Lưu</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('renameModal').addEventListener('show.bs.modal', e => {
+            e.target.querySelector('[name=id]').value = e.relatedTarget.dataset.id;
+            e.target.querySelector('[name=title]').value = e.relatedTarget.dataset.title;
+        });
+    </script>
+}

@@ -1,0 +1,119 @@
+@model List<LevelCardVM>
+@{
+    ViewData["Title"] = "Trình độ";
+}
+
+<section class="hero mb-4">
+    <div class="hero-text">
+        <span class="hero-kicker"><i class="bi bi-stars"></i> Luyện từ vựng IELTS</span>
+        <h1>Chọn trình độ để bắt đầu</h1>
+        <p>Mỗi trình độ gồm nhiều bài học. Thêm bài mới bằng file PDF, rồi luyện trắc nghiệm Anh – Việt, Việt – Anh và
+            đọc đoạn văn.</p>
+        </div>
+        <div class="hero-stats">
+            <div><b>@Model.Count</b><span>trình độ</span></div>
+            <div><b>@Model.Sum(l => l.LessonCount)</b><span>bài học</span></div>
+            <div><b>@Model.Sum(l => l.WordCount)</b><span>từ vựng</span></div>
+        </div>
+    </section>
+
+    <div class="section-title">
+        <h2>Danh mục trình độ</h2>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal"><i
+            class="bi bi-plus-lg me-1"></i>Thêm danh mục</button>
+        </div>
+
+        <div class="row g-3">
+            @for (int i = 0; i < Model.Count; i++)
+            {
+                var lv = Model[i];
+                <div class="col-sm-6 col-lg-4 col-xl-3">
+                    <div class="tile level-tile accent-@(i % 6)">
+                        <div class="dropdown tile-menu">
+                            <button class="btn btn-sm btn-light" data-bs-toggle="dropdown" title="Tuỳ chọn"><i
+                                class="bi bi-three-dots"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editModal"
+                                                data-id="@lv.Id" data-name="@lv.Name" data-desc="@lv.Description">
+                                        <i class="bi bi-pencil me-2"></i>Đổi tên</button></li>
+                                        <li>
+                                            <form asp-action="Delete" asp-route-id="@lv.Id" method="post"
+                                                  data-confirm="Xoá &quot;@lv.Name&quot; và toàn bộ @lv.LessonCount bài học bên trong?">
+                                                <button class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Xoá</button>
+                                            </form>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="tile-icon"><i class="bi bi-mortarboard-fill"></i></div>
+                                <div class="tile-title">@lv.Name</div>
+                                <div class="text-muted small mb-2">@(string.IsNullOrWhiteSpace(lv.Description) ? " " : lv.Description)</div>
+                                <div class="tile-meta">
+                                    <span><i class="bi bi-journal-text"></i> @lv.LessonCount bài học</span>
+                                    <span><i class="bi bi-alphabet"></i> @lv.WordCount từ</span>
+                                </div>
+                                <div class="tile-go">Vào học <i class="bi bi-arrow-right"></i></div>
+                                <a class="stretched-link" asp-controller="Lessons" asp-action="Index" asp-route-levelId="@lv.Id"></a>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="col-sm-6 col-lg-4 col-xl-3">
+                        <button class="tile tile-add" data-bs-toggle="modal" data-bs-target="#createModal">
+                            <i class="bi bi-plus-circle"></i>
+                            <span class="fw-semibold mt-1">Thêm danh mục</span>
+                            <span class="small">ví dụ: IELTS 5.5</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thêm danh mục -->
+                <div class="modal fade" id="createModal" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <form class="modal-content" asp-action="Create" method="post">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Thêm danh mục mới</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Tên danh mục</label>
+                                <input name="name" class="form-control mb-3" placeholder="IELTS 5.5" required maxlength="100" />
+                                <label class="form-label">Mô tả (không bắt buộc)</label>
+                                <input name="description" class="form-control" maxlength="300" />
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Thêm</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Đổi tên danh mục -->
+                <div class="modal fade" id="editModal" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <form class="modal-content" asp-action="Edit" method="post">
+                            <input type="hidden" name="id" />
+                            <div class="modal-header">
+                                <h5 class="modal-title">Sửa danh mục</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Tên danh mục</label>
+                                <input name="name" class="form-control mb-3" required maxlength="100" />
+                                <label class="form-label">Mô tả</label>
+                                <input name="description" class="form-control" maxlength="300" />
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Lưu</button></div>
+                        </form>
+                    </div>
+                </div>
+
+                @section Scripts {
+                    <script>
+                        document.getElementById('createModal').addEventListener('shown.bs.modal', e => e.target.querySelector('[name=name]').focus());
+                        document.getElementById('editModal').addEventListener('show.bs.modal', e => {
+                            const b = e.relatedTarget, f = e.target;
+                            f.querySelector('[name=id]').value = b.dataset.id;
+                            f.querySelector('[name=name]').value = b.dataset.name;
+                            f.querySelector('[name=description]').value = b.dataset.desc || '';
+                        });
+                    </script>
+                }

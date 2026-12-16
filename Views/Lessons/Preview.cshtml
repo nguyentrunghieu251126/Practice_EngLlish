@@ -1,0 +1,100 @@
+@model ImportPreviewVM
+@{
+    ViewData["Title"] = "Xem trước bài học";
+    ViewData["BackUrl"] = Url.Action("Create", new { levelId = Model.LevelId });
+    bool ai = ViewBag.AiEnabled == true;
+}
+<nav class="crumbs"><a asp-controller="Levels" asp-action="Index"><i class="bi bi-house"></i> Trình độ</a><i class="bi bi-chevron-right"></i><a asp-action="Index" asp-route-levelId="@Model.LevelId">@Model.LevelName</a><i class="bi bi-chevron-right"></i><span>Xem trước</span></nav>
+<div class="page-head">
+    <div>
+        <h1>Rà soát trước khi thêm</h1>
+        <div class="text-muted">
+            @if (Model.FileName != null) { <span><i class="bi bi-file-earmark-pdf"></i> @Model.FileName · </span> }
+            đọc được <b id="countAll">@Model.Words.Count</b> từ · sẽ thêm vào <b>@Model.LevelName</b>
+        </div>
+    </div>
+</div>
+
+@foreach (var w in Model.Warnings)
+{
+    <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1"></i>@w</div>
+}
+
+<form asp-action="Confirm" method="post" id="previewForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="LevelId" />
+    <input type="hidden" asp-for="LevelName" />
+    <input type="hidden" asp-for="FileName" />
+
+    <div class="card-soft p-3 mb-3">
+        <label asp-for="Title" class="form-label fw-semibold"></label>
+        <input asp-for="Title" class="form-control form-control-lg" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+
+    <div class="card-soft p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">Danh sách từ vựng</h5>
+            <div class="small text-muted">Sửa trực tiếp trong ô · bỏ tick để không thêm từ đó</div>
+        </div>
+        <div class="table-responsive">
+            <table class="table preview-table align-middle mb-2">
+                <thead class="table-light small">
+                    <tr><th style="width:34px"><input type="checkbox" class="form-check-input" id="checkAll" checked /></th>
+                        <th style="width:30px">#</th><th>Chủ đề</th><th>Từ vựng</th><th style="width:80px">Từ loại</th>
+                        <th>Ý nghĩa</th><th>Ví dụ (Anh / Việt)</th><th style="width:40px"></th></tr>
+                </thead>
+                <tbody id="rows">
+                    @for (int i = 0; i < Model.Words.Count; i++)
+                    {
+                        var w = Model.Words[i];
+                        <tr class="@(w.Include ? "" : "excluded")">
+                            <td><input type="checkbox" class="form-check-input row-check" name="Words[@i].Include" value="true" @(w.Include ? "checked" : "") /><input type="hidden" name="Words[@i].Include" value="false" /></td>
+                            <td class="row-no text-muted small pt-2">@(i + 1)</td>
+                            <td><input class="form-control form-control-sm" name="Words[@i].Topic" value="@w.Topic" /></td>
+                            <td class="col-word"><input class="form-control form-control-sm fw-semibold" name="Words[@i].Word" value="@w.Word" /></td>
+                            <td><input class="form-control form-control-sm" name="Words[@i].PartOfSpeech" value="@w.PartOfSpeech" /></td>
+                            <td class="col-mean"><textarea class="form-control form-control-sm" rows="2" name="Words[@i].Meaning">@w.Meaning</textarea></td>
+                            <td class="col-ex">
+                                <textarea class="form-control form-control-sm mb-1" rows="2" name="Words[@i].ExampleEn" placeholder="English">@w.ExampleEn</textarea>
+                                <textarea class="form-control form-control-sm" rows="2" name="Words[@i].ExampleVi" placeholder="Tiếng Việt">@w.ExampleVi</textarea>
+                            </td>
+                            <td><button type="button" class="btn btn-sm btn-outline-danger btn-del" title="Xoá dòng"><i class="bi bi-x-lg"></i></button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddRow"><i class="bi bi-plus-lg me-1"></i>Thêm dòng</button>
+    </div>
+
+    <div class="alert alert-info small">
+        <i class="bi bi-info-circle me-1"></i>Sau khi xác nhận, mỗi chủ đề sẽ có 1 đoạn văn đọc hiểu riêng.
+        Bạn có thể sửa hoặc viết lại đoạn văn bằng AI trong tab <b>Đọc đoạn văn</b> của bài học.
+    </div>
+
+    <div class="sticky-actions d-flex justify-content-between align-items-center">
+        <a class="btn btn-light" asp-action="Index" asp-route-levelId="@Model.LevelId">Huỷ</a>
+        <button class="btn btn-primary btn-lg"><i class="bi bi-check2-circle me-1"></i>Xác nhận thêm <span id="countSel"></span> từ</button>
+    </div>
+</form>
+
+<template id="rowTpl">
+    <tr>
+        <td><input type="checkbox" class="form-check-input row-check" name="Words[0].Include" value="true" checked /><input type="hidden" name="Words[0].Include" value="false" /></td>
+        <td class="row-no text-muted small pt-2"></td>
+        <td><input class="form-control form-control-sm" name="Words[0].Topic" /></td>
+        <td class="col-word"><input class="form-control form-control-sm fw-semibold" name="Words[0].Word" /></td>
+        <td><input class="form-control form-control-sm" name="Words[0].PartOfSpeech" /></td>
+        <td class="col-mean"><textarea class="form-control form-control-sm" rows="2" name="Words[0].Meaning"></textarea></td>
+        <td class="col-ex">
+            <textarea class="form-control form-control-sm mb-1" rows="2" name="Words[0].ExampleEn" placeholder="English"></textarea>
+            <textarea class="form-control form-control-sm" rows="2" name="Words[0].ExampleVi" placeholder="Tiếng Việt"></textarea>
+        </td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger btn-del"><i class="bi bi-x-lg"></i></button></td>
+    </tr>
+</template>
+
+@section Scripts {
+<script src="~/js/preview.js" asp-append-version="true"></script>
+}

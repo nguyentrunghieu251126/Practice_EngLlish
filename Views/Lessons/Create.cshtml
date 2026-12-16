@@ -1,0 +1,64 @@
+@{
+    var level = (Level)ViewBag.Level;
+    ViewData["Title"] = "Thêm bài học";
+    ViewData["BackUrl"] = Url.Action("Index", new { levelId = level.Id });
+}
+<nav class="crumbs"><a asp-controller="Levels" asp-action="Index"><i class="bi bi-house"></i> Trình độ</a><i class="bi bi-chevron-right"></i><a asp-action="Index" asp-route-levelId="@level.Id">@level.Name</a><i class="bi bi-chevron-right"></i><span>Thêm bài học</span></nav>
+<div class="page-head"><div><h1>Thêm bài học mới</h1><div class="text-muted">vào <b>@level.Name</b></div></div></div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" class="card-soft p-4" id="uploadForm">
+            <input type="hidden" name="levelId" value="@level.Id" />
+            <label class="form-label fw-semibold">Tên bài học</label>
+            <input name="title" class="form-control mb-3" placeholder="Nhập tên bài học" maxlength="150" />
+
+            <label class="form-label fw-semibold">File PDF từ vựng</label>
+            <label class="dropzone d-block" id="dropzone">
+                <i class="bi bi-cloud-arrow-up"></i>
+                <div class="fw-semibold mt-2" id="dzText">Kéo thả file PDF vào đây hoặc bấm để chọn</div>
+                <div class="small text-muted">Tối đa 10 MB</div>
+                <input type="file" name="file" accept=".pdf,application/pdf" class="d-none" id="fileInput" required />
+            </label>
+
+            <button class="btn btn-primary w-100 mt-3" id="btnUpload">
+                <span class="spinner-border spinner-border-sm me-1 d-none"></span>
+                <i class="bi bi-magic me-1"></i>Đọc file &amp; xem trước
+            </button>
+            <div class="text-center small text-muted mt-2">Dữ liệu chỉ được lưu sau khi bạn rà soát và bấm xác nhận.</div>
+        </form>
+        <div class="text-center mt-3">
+            hoặc <a asp-action="Manual" asp-route-levelId="@level.Id"><i class="bi bi-keyboard"></i> nhập từ vựng thủ công</a>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card-soft p-4">
+            <h6 class="fw-bold"><i class="bi bi-info-circle text-primary me-1"></i>Cấu trúc file PDF được hỗ trợ</h6>
+            <p class="small text-muted">Bảng 4 cột (cột Chủ đề có thể không có). Bảng được phép kéo dài nhiều trang.</p>
+            <table class="table table-sm table-bordered small bg-white">
+                <thead class="table-light"><tr><th>CHỦ ĐỀ</th><th>TỪ VỰNG</th><th>Ý NGHĨA</th><th>VÍ DỤ</th></tr></thead>
+                <tbody><tr><td>EDUCATION</td><td>analyze (v)</td><td>phân tích</td><td>Students need to analyze... <br/><i>Học sinh cần phân tích...</i></td></tr></tbody>
+            </table>
+            <ul class="small text-muted mb-0">
+                <li>Từ loại trong ngoặc: (n), (v), (adj)...</li>
+                <li>Câu ví dụ: câu tiếng Anh trước, câu tiếng Việt sau.</li>
+                <li>Không hỗ trợ PDF dạng ảnh scan.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const dz = document.getElementById('dropzone'), fi = document.getElementById('fileInput');
+    const show = () => document.getElementById('dzText').textContent = fi.files.length ? '📄 ' + fi.files[0].name : 'Kéo thả file PDF vào đây hoặc bấm để chọn';
+    fi.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) { fi.files = e.dataTransfer.files; show(); } });
+    document.getElementById('uploadForm').addEventListener('submit', () => {
+        const b = document.getElementById('btnUpload');
+        b.disabled = true; b.querySelector('.spinner-border').classList.remove('d-none');
+    });
+</script>
+}
