@@ -359,14 +359,6 @@
         el.addEventListener('click', e => { const m = e.target.closest('mark.vocab'); if (m) speak(m.dataset.word); });
         el.dataset.raw = raw;
 
-        const total = (raw.match(/[\p{L}\p{N}'-]+/gu) || []).length;
-        const inTopic = topicWords.filter(w => found.has(w.id)).length;
-        const missing = topicWords.filter(w => !found.has(w.id));
-        const extra = words.filter(w => found.has(w.id) && (w.topic || '').trim().toLowerCase() !== topic);
-        card.querySelector('.reading-count').innerHTML = `${total} từ · có ${inTopic}/${topicWords.length} từ vựng của chủ đề`
-            + (extra.length ? ` · dùng thêm ${extra.length} từ chủ đề khác` : '')
-            + (missing.length ? `<div class="mt-1">Chưa xuất hiện: ${missing.map(w => `<span class="badge bg-light text-dark border">${esc(w.word)}</span>`).join(' ')}</div>` : '');
-
         let reading = false;
         const rb = card.querySelector('.btn-read');
         if (rb) rb.addEventListener('click', () => {

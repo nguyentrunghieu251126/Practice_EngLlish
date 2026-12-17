@@ -31,7 +31,15 @@
         tbody.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked);
         renumber();
     });
-    form.addEventListener('submit', renumber);
+    form.addEventListener('submit', () => {
+        renumber();
+        const btn = document.getElementById('btnConfirm');
+        const invalid = window.jQuery && jQuery(form).valid && !jQuery(form).valid();
+        if (btn && !invalid) {   // chặn bấm 2 lần trong lúc AI đang viết
+            setTimeout(() => { btn.disabled = true; }, 0);
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>' + btn.dataset.busy;
+        }
+    });
 
     renumber();
 })();

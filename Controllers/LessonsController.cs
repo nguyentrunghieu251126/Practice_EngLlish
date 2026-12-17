@@ -25,7 +25,6 @@ namespace VocabApp.Controllers
             _logger = logger;
         }
 
-        // GET /Lessons?levelId=1  – danh sách bài học của 1 trình độ
         public IActionResult Index(int levelId)
         {
             var level = _db.Levels.Find(levelId);
@@ -52,7 +51,6 @@ namespace VocabApp.Controllers
             return View(new LessonIndexVM { Level = level, Lessons = lessons });
         }
 
-        // GET /Lessons/Details/5 – học & luyện tập
         public IActionResult Details(int id)
         {
             var lesson = _db.Lessons
@@ -67,8 +65,6 @@ namespace VocabApp.Controllers
             return View(lesson);
         }
 
-        // ================================================================ THÊM BÀI HỌC
-        // GET /Lessons/Create?levelId=1 – chọn file PDF hoặc nhập tay
         public IActionResult Create(int levelId)
         {
             var level = _db.Levels.Find(levelId);
@@ -153,7 +149,7 @@ namespace VocabApp.Controllers
 
         // POST: người dùng đã rà soát → lưu thành bài học mới
         [HttpPost, ValidateAntiForgeryToken]
-        public IActionResult Confirm(ImportPreviewVM vm)
+        public async Task<IActionResult> Confirm(ImportPreviewVM vm)
         {
             var level = _db.Levels.Find(vm.LevelId);
             if (level == null) return NotFound();
@@ -186,18 +182,54 @@ namespace VocabApp.Controllers
                     SortOrder = i
                 }).ToList()
             };
-            // mỗi chủ đề 1 đoạn văn (ghép từ câu ví dụ – có thể viết lại bằng AI trong trang bài học)
-            int order = 0;
-            foreach (var g in GroupByTopic(lesson.Words))
+            // mỗi chủ đề 1 đoạn văn: có API key → AI viết (kèm từ nhóm OTHERS nếu hợp),
+            // AI lỗi hoặc chưa có key → ghép từ câu ví dụ
+            var groups = GroupByTopic(lesson.Words);
+            var others = groups.Where(g => IsOthers(g.Key)).SelectMany(g => g.Value).Select(ToRow).ToList();
+            var aiResults = new PassageResult?[groups.Count];
+            if (_passage.AiEnabled)
             {
-                var p = PassageService.ComposeFromExamples(g.Value.Select(ToRow).ToList());
-                lesson.Passages.Add(new LessonPassage { Topic = g.Key, Content = p.Passage, Translation = p.Translation, SortOrder = order++ });
+                using var gate = new SemaphoreSlim(3);   // tối đa 3 yêu cầu cùng lúc, tránh vượt giới hạn gói miễn phí
+                await Task.WhenAll(groups.Select(async (g, i) =>
+                {
+                    await gate.WaitAsync();
+                    try
+                    {
+                        aiResults[i] = await _passage.GenerateAsync(new PassageRequest
+                        {
+                            Title = lesson.Title,
+                            Topic = g.Key,
+                            LevelName = level.Name,
+                            UseAi = true,
+                            Words = g.Value.Select(ToRow).ToList(),
+                            ExtraWords = IsOthers(g.Key) ? new() : others
+                        });
+                    }
+                    finally { gate.Release(); }
+                }));
+            }
+
+            int order = 0, aiCount = 0;
+            string? aiError = null;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var p = aiResults[i];
+                if (p != null && p.Error == null && !string.IsNullOrWhiteSpace(p.Passage)) aiCount++;
+                else
+                {
+                    aiError ??= p?.Error;
+                    p = PassageService.ComposeFromExamples(groups[i].Value.Select(ToRow).ToList());
+                }
+                lesson.Passages.Add(new LessonPassage { Topic = groups[i].Key, Content = p.Passage, Translation = p.Translation, SortOrder = order++ });
             }
 
             _db.Lessons.Add(lesson);
             _db.SaveChanges();
 
-            TempData["Success"] = $"Đã thêm bài \"{lesson.Title}\" với {rows.Count} từ vựng.";
+            TempData["Success"] = $"Đã thêm bài \"{lesson.Title}\" với {rows.Count} từ vựng"
+                + (aiCount > 0 ? $", AI đã viết {aiCount}/{groups.Count} đoạn văn." : ".");
+            if (aiError != null)
+                TempData["Error"] = $"Một số đoạn văn chưa viết được bằng AI nên tạm ghép từ câu ví dụ ({aiError}). Bạn có thể bấm \"Viết bằng AI\" để thử lại.";
             return RedirectToAction(nameof(Details), new { id = lesson.Id });
         }
 
@@ -361,8 +393,12 @@ namespace VocabApp.Controllers
 
         private static WordRowVM ToRow(VocabWord w) => new()
         {
-            Topic = w.Topic, Word = w.Word, PartOfSpeech = w.PartOfSpeech,
-            Meaning = w.Meaning, ExampleEn = w.ExampleEn, ExampleVi = w.ExampleVi
+            Topic = w.Topic,
+            Word = w.Word,
+            PartOfSpeech = w.PartOfSpeech,
+            Meaning = w.Meaning,
+            ExampleEn = w.ExampleEn,
+            ExampleVi = w.ExampleVi
         };
 
         [HttpPost, ValidateAntiForgeryToken]

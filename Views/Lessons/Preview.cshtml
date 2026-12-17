@@ -69,13 +69,14 @@
     </div>
 
     <div class="alert alert-info small">
-        <i class="bi bi-info-circle me-1"></i>Sau khi xác nhận, mỗi chủ đề sẽ có 1 đoạn văn đọc hiểu riêng.
-        Bạn có thể sửa hoặc viết lại đoạn văn bằng AI trong tab <b>Đọc đoạn văn</b> của bài học.
+        <i class="bi bi-info-circle me-1"></i>Sau khi xác nhận, mỗi chủ đề sẽ có 1 đoạn văn đọc hiểu riêng
+        @if (ai) { <span>do <b>AI viết tự động</b> (~200 từ, dùng thêm từ nhóm OTHERS nếu hợp ngữ cảnh, mất khoảng 10–30 giây)</span> }.
+        Bạn có thể sửa hoặc viết lại đoạn văn trong tab <b>Đọc đoạn văn</b> của bài học.
     </div>
 
     <div class="sticky-actions d-flex justify-content-between align-items-center">
         <a class="btn btn-light" asp-action="Index" asp-route-levelId="@Model.LevelId">Huỷ</a>
-        <button class="btn btn-primary btn-lg"><i class="bi bi-check2-circle me-1"></i>Xác nhận thêm <span id="countSel"></span> từ</button>
+        <button class="btn btn-primary btn-lg" id="btnConfirm" data-busy="@(ai ? "AI đang viết đoạn văn..." : "Đang lưu...")"><i class="bi bi-check2-circle me-1"></i>Xác nhận thêm <span id="countSel"></span> từ</button>
     </div>
 </form>
 

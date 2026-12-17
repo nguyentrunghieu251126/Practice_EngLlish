@@ -141,7 +141,8 @@ Use simple, natural English that fits the level. Give the passage a clear beginn
 MUST use ALL of these topic words (you may change the word form, e.g. plural or past tense):
 {List(words)}
 {(extra.Count > 0 ? $@"
-ALSO use at least {Math.Min(4, extra.Count)} of these extra words where they fit naturally:
+You MAY also use some of these extra words, but ONLY those that fit the topic naturally
+(aim for {Math.Min(2, extra.Count)}-{Math.Min(5, extra.Count)} of them; skip any word that would sound forced):
 {List(extra)}
 " : "")}
 Then translate the passage into natural Vietnamese.
@@ -174,18 +175,32 @@ Return ONLY JSON: {{""passage"": ""..."", ""translation"": ""...""}}";
         private async Task<string> CallGeminiAsync(string prompt)
         {
             var configured = _config["Gemini:Model"];
-            var model = !string.IsNullOrWhiteSpace(configured) ? configured.Trim() : _autoModel ?? "gemini-flash-latest";
+            // đã từng dò ra model thay thế thì dùng luôn, khỏi gọi lại model cũ bị 404
+            var model = _autoModel ?? (!string.IsNullOrWhiteSpace(configured) ? configured.Trim() : "gemini-3.5-flash-lite");
 
             var (status, body) = await PostAsync(model, prompt);
             if (status == 404)
             {
-                var found = await FindFlashModelAsync();
+                // Google thường gợi ý model thay thế ngay trong câu báo lỗi ("... use models/gemini-x-flash ...")
+                var hint = Regex.Match(body, @"use models/([\w.\-]+)");
+                var found = hint.Success ? hint.Groups[1].Value : await FindFlashModelAsync();
                 if (found != null && found != model)
                 {
                     _logger.LogInformation("Model Gemini {Old} không còn, chuyển sang {New}", model, found);
                     _autoModel = found;
                     (status, body) = await PostAsync(found, prompt);
                 }
+            }
+
+            // 503/500/429 = Google đang quá tải: chờ một chút rồi thử lại, xen kẽ model dự phòng (Gemini:FallbackModel)
+            var fallback = _config["Gemini:FallbackModel"];
+            if (string.IsNullOrWhiteSpace(fallback)) fallback = "gemini-3-flash-preview";
+            for (int attempt = 1; attempt <= 3 && (status == 429 || status >= 500); attempt++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5 * attempt));
+                var retryModel = attempt % 2 == 1 ? fallback.Trim() : model;
+                _logger.LogInformation("Gemini báo {Status}, thử lại lần {N} với {Model}", status, attempt, retryModel);
+                (status, body) = await PostAsync(retryModel, prompt);
             }
 
             if (status == 200) return body;
